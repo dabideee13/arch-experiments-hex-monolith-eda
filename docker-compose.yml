@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: modhex_db
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports: ["5433:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+
+  api:
+    build: .
+    container_name: modhex
+    env_file: .env
+    environment:
+      PYTHONPATH: /app
+    depends_on:
+      db:
+        condition: service_healthy
+    ports: ["8000:8000"]
+    volumes:
+      - ./:/app
+    command: ["bash", "-lc", "./scripts/alembic-up.sh && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+
+volumes:
+  dbdata:
